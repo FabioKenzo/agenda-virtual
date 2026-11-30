@@ -17,24 +17,26 @@ import br.com.kenzowebstudio.agenda_virtual.repository.StudentRepository;
 import br.com.kenzowebstudio.agenda_virtual.repository.MediaRepository;
 import br.com.kenzowebstudio.agenda_virtual.model.Media;
 import org.springframework.transaction.annotation.Transactional;
+import br.com.kenzowebstudio.agenda_virtual.model.EventStatus;
 
 @Service
 public class EventService {
 
     private final EventRepository eventRepository;
-
     private final StudentRepository studentRepository;
-
     private final MediaRepository mediaRepository;
+    private final NotificationService notificationService;
 
     public EventService(
             EventRepository eventRepository,
             StudentRepository studentRepository,
-            MediaRepository mediaRepository) {
+            MediaRepository mediaRepository,
+            NotificationService notificationService) {
 
         this.eventRepository = eventRepository;
         this.studentRepository = studentRepository;
         this.mediaRepository = mediaRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -71,7 +73,12 @@ public class EventService {
 
         Event savedEvent = eventRepository.save(event);
 
+        if (savedEvent.getStatus() == EventStatus.AGENDADO) {
+            notificationService.notifyEvent(savedEvent);
+        }
+
         return toResponse(savedEvent);
+
     }
 
     @Transactional
@@ -83,6 +90,8 @@ public class EventService {
 
         Event event = eventRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado!"));
+
+        EventStatus statusAnterior = event.getStatus();
 
         Set<Student> students = findStudentsByIds(request.studentIds());
 
@@ -106,7 +115,14 @@ public class EventService {
 
         Event updatedEvent = eventRepository.save(event);
 
+        if (statusAnterior != EventStatus.AGENDADO
+                && updatedEvent.getStatus() == EventStatus.AGENDADO) {
+
+            notificationService.notifyEvent(updatedEvent);
+        }
+
         return toResponse(updatedEvent);
+
     }
 
     private EventResponse toResponse(Event event) {
