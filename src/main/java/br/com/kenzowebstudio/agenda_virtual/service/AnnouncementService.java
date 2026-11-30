@@ -2,9 +2,8 @@ package br.com.kenzowebstudio.agenda_virtual.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-
 import org.springframework.stereotype.Service;
-
+import org.springframework.transaction.annotation.Transactional;
 import br.com.kenzowebstudio.agenda_virtual.dto.AnnouncementRequest;
 import br.com.kenzowebstudio.agenda_virtual.dto.AnnouncementResponse;
 import br.com.kenzowebstudio.agenda_virtual.exception.ResourceNotFoundException;
@@ -16,13 +15,20 @@ import br.com.kenzowebstudio.agenda_virtual.repository.AnnouncementRepository;
 public class AnnouncementService {
 
     private final AnnouncementRepository announcementRepository;
+    private final NotificationService notificationService;
 
-    public AnnouncementService(AnnouncementRepository announcementRepository) {
+    public AnnouncementService(
+            AnnouncementRepository announcementRepository,
+            NotificationService notificationService) {
 
         this.announcementRepository = announcementRepository;
+        this.notificationService = notificationService;
     }
 
-    public AnnouncementResponse create(AnnouncementRequest request, User user) {
+    @Transactional
+    public AnnouncementResponse create(
+            AnnouncementRequest request,
+            User user) {
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -37,11 +43,15 @@ public class AnnouncementService {
 
         Announcement savedAnnouncement = announcementRepository.save(announcement);
 
-        return toResponse(savedAnnouncement);
+        if (Boolean.TRUE.equals(savedAnnouncement.getAtivo())) {
+            notificationService.notifyAnnouncement(savedAnnouncement);
+        }
 
+        return toResponse(savedAnnouncement);
     }
 
-    private AnnouncementResponse toResponse(Announcement announcement) {
+    private AnnouncementResponse toResponse(
+            Announcement announcement) {
 
         return new AnnouncementResponse(
                 announcement.getId(),
@@ -53,7 +63,6 @@ public class AnnouncementService {
                         : null,
                 announcement.getCreatedAt(),
                 announcement.getUpdatedAt());
-
     }
 
     public List<AnnouncementResponse> findAll() {
@@ -67,16 +76,22 @@ public class AnnouncementService {
     public AnnouncementResponse findById(Long id) {
 
         Announcement announcement = announcementRepository.findById(id)
-                .orElseThrow(() ->  new ResourceNotFoundException("Comunicado não encontrado!"));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Comunicado não encontrado!"));
 
         return toResponse(announcement);
-
     }
 
-    public AnnouncementResponse update(Long id, AnnouncementRequest request) {
+    @Transactional
+    public AnnouncementResponse update(
+            Long id,
+            AnnouncementRequest request) {
 
         Announcement announcement = announcementRepository.findById(id)
-                .orElseThrow(() ->  new ResourceNotFoundException("Comunicado não encontrado!"));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Comunicado não encontrado!"));
+
+        boolean estavaAtivo = Boolean.TRUE.equals(announcement.getAtivo());
 
         announcement.setTitulo(request.titulo());
         announcement.setConteudo(request.conteudo());
@@ -85,15 +100,21 @@ public class AnnouncementService {
 
         Announcement updatedAnnouncement = announcementRepository.save(announcement);
 
+        if (!estavaAtivo
+                && Boolean.TRUE.equals(updatedAnnouncement.getAtivo())) {
+
+            notificationService.notifyAnnouncement(updatedAnnouncement);
+        }
+
         return toResponse(updatedAnnouncement);
     }
 
     public void delete(Long id) {
 
-    Announcement announcement = announcementRepository.findById(id)
-            .orElseThrow(() ->  new ResourceNotFoundException("Comunicado não encontrado!"));
+        Announcement announcement = announcementRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Comunicado não encontrado!"));
 
-    announcementRepository.delete(announcement);
-}
-
+        announcementRepository.delete(announcement);
+    }
 }

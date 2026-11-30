@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,196 +28,315 @@ import br.com.kenzowebstudio.agenda_virtual.repository.AnnouncementRepository;
 @ExtendWith(MockitoExtension.class)
 class AnnouncementServiceTest {
 
-    @Mock
-    private AnnouncementRepository announcementRepository;
+        @Mock
+        private AnnouncementRepository announcementRepository;
 
-    @InjectMocks
-    private AnnouncementService announcementService;
+        @InjectMocks
+        private AnnouncementService announcementService;
 
-    @Test
-    void deveCriarComunicadoComSucesso() {
+        @Mock
+        private NotificationService notificationService;
 
-        // Arrange
-        User admin = User.builder()
-                .id(10L)
-                .nome("Administrador")
-                .build();
+        @Test
+        void deveCriarComunicadoComSucesso() {
 
-        AnnouncementRequest request = new AnnouncementRequest(
-                "Reunião de Pais",
-                "A reunião acontecerá na próxima sexta-feira.",
-                true);
+                // Arrange
+                User admin = User.builder()
+                                .id(10L)
+                                .nome("Administrador")
+                                .build();
 
-        when(announcementRepository.save(any(Announcement.class)))
-                .thenAnswer(invocation -> {
-                    Announcement announcement = invocation.getArgument(0);
-                    announcement.setId(100L);
-                    return announcement;
-                });
+                AnnouncementRequest request = new AnnouncementRequest(
+                                "Reunião de Pais",
+                                "A reunião acontecerá na próxima sexta-feira.",
+                                true);
 
-        // Act
-        AnnouncementResponse response = announcementService.create(request, admin);
+                when(announcementRepository.save(any(Announcement.class)))
+                                .thenAnswer(invocation -> {
+                                        Announcement announcement = invocation.getArgument(0);
+                                        announcement.setId(100L);
+                                        return announcement;
+                                });
 
-        // Assert
-        assertEquals(100L, response.id());
-        assertEquals("Reunião de Pais", response.titulo());
-        assertEquals(
-                "A reunião acontecerá na próxima sexta-feira.",
-                response.conteudo());
-        assertEquals(true, response.ativo());
-        assertEquals(10L, response.createdBy());
+                // Act
+                AnnouncementResponse response = announcementService.create(request, admin);
 
-        ArgumentCaptor<Announcement> captor = ArgumentCaptor.forClass(Announcement.class);
+                // Assert
+                assertEquals(100L, response.id());
+                assertEquals("Reunião de Pais", response.titulo());
+                assertEquals(
+                                "A reunião acontecerá na próxima sexta-feira.",
+                                response.conteudo());
+                assertEquals(true, response.ativo());
+                assertEquals(10L, response.createdBy());
 
-        verify(announcementRepository).save(captor.capture());
+                ArgumentCaptor<Announcement> captor = ArgumentCaptor.forClass(Announcement.class);
 
-        Announcement capturedAnnouncement = captor.getValue();
+                verify(announcementRepository).save(captor.capture());
 
-        assertEquals("Reunião de Pais", capturedAnnouncement.getTitulo());
-        assertEquals(
-                "A reunião acontecerá na próxima sexta-feira.",
-                capturedAnnouncement.getConteudo());
-        assertEquals(true, capturedAnnouncement.getAtivo());
-        assertEquals(admin, capturedAnnouncement.getCreatedBy());
-    }
+                Announcement capturedAnnouncement = captor.getValue();
 
-    @Test
-    void deveBuscarComunicadoPorIdComSucesso() {
+                assertEquals("Reunião de Pais", capturedAnnouncement.getTitulo());
+                assertEquals(
+                                "A reunião acontecerá na próxima sexta-feira.",
+                                capturedAnnouncement.getConteudo());
+                assertEquals(true, capturedAnnouncement.getAtivo());
+                assertEquals(admin, capturedAnnouncement.getCreatedBy());
 
-        // Arrange
-        Announcement announcement = Announcement.builder()
-                .id(100L)
-                .titulo("Reunião de Pais")
-                .conteudo("Comunicado importante")
-                .ativo(true)
-                .createdAt(LocalDateTime.of(2026, 9, 20, 10, 0))
-                .updatedAt(LocalDateTime.of(2026, 9, 20, 10, 0))
-                .build();
+                verify(notificationService, times(1))
+                                .notifyAnnouncement(capturedAnnouncement);
+        }
 
-        when(announcementRepository.findById(100L))
-                .thenReturn(Optional.of(announcement));
+        @Test
+        void deveBuscarComunicadoPorIdComSucesso() {
 
-        // Act
-        AnnouncementResponse response = announcementService.findById(100L);
+                // Arrange
+                Announcement announcement = Announcement.builder()
+                                .id(100L)
+                                .titulo("Reunião de Pais")
+                                .conteudo("Comunicado importante")
+                                .ativo(true)
+                                .createdAt(LocalDateTime.of(2026, 9, 20, 10, 0))
+                                .updatedAt(LocalDateTime.of(2026, 9, 20, 10, 0))
+                                .build();
 
-        // Assert
-        assertEquals(100L, response.id());
-        assertEquals("Reunião de Pais", response.titulo());
-        assertEquals("Comunicado importante", response.conteudo());
-        assertEquals(true, response.ativo());
+                when(announcementRepository.findById(100L))
+                                .thenReturn(Optional.of(announcement));
 
-        verify(announcementRepository).findById(100L);
-    }
+                // Act
+                AnnouncementResponse response = announcementService.findById(100L);
 
-    @Test
-    void deveLancarExcecaoAoBuscarComunicadoInexistente() {
+                // Assert
+                assertEquals(100L, response.id());
+                assertEquals("Reunião de Pais", response.titulo());
+                assertEquals("Comunicado importante", response.conteudo());
+                assertEquals(true, response.ativo());
 
-        // Arrange
-        when(announcementRepository.findById(999L))
-                .thenReturn(Optional.empty());
+                verify(announcementRepository).findById(100L);
+        }
 
-        // Act
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> announcementService.findById(999L));
+        @Test
+        void deveLancarExcecaoAoBuscarComunicadoInexistente() {
 
-        // Assert
-        assertEquals(
-                "Comunicado não encontrado!",
-                exception.getMessage());
-    }
+                // Arrange
+                when(announcementRepository.findById(999L))
+                                .thenReturn(Optional.empty());
 
-    @Test
-    void deveAtualizarComunicadoComSucesso() {
+                // Act
+                ResourceNotFoundException exception = assertThrows(
+                                ResourceNotFoundException.class,
+                                () -> announcementService.findById(999L));
 
-        // Arrange
-        User admin = User.builder()
-                .id(10L)
-                .nome("Administrador")
-                .build();
+                // Assert
+                assertEquals(
+                                "Comunicado não encontrado!",
+                                exception.getMessage());
+        }
 
-        Announcement announcement = Announcement.builder()
-                .id(100L)
-                .titulo("Título antigo")
-                .conteudo("Conteúdo antigo")
-                .ativo(true)
-                .createdBy(admin)
-                .createdAt(LocalDateTime.of(2026, 9, 1, 10, 0))
-                .updatedAt(LocalDateTime.of(2026, 9, 1, 10, 0))
-                .build();
+        @Test
+        void deveAtualizarComunicadoComSucesso() {
 
-        AnnouncementRequest request = new AnnouncementRequest(
-                "Título atualizado",
-                "Conteúdo atualizado",
-                false);
+                // Arrange
+                User admin = User.builder()
+                                .id(10L)
+                                .nome("Administrador")
+                                .build();
 
-        when(announcementRepository.findById(100L))
-                .thenReturn(Optional.of(announcement));
+                Announcement announcement = Announcement.builder()
+                                .id(100L)
+                                .titulo("Título antigo")
+                                .conteudo("Conteúdo antigo")
+                                .ativo(true)
+                                .createdBy(admin)
+                                .createdAt(LocalDateTime.of(2026, 9, 1, 10, 0))
+                                .updatedAt(LocalDateTime.of(2026, 9, 1, 10, 0))
+                                .build();
 
-        when(announcementRepository.save(any(Announcement.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                AnnouncementRequest request = new AnnouncementRequest(
+                                "Título atualizado",
+                                "Conteúdo atualizado",
+                                false);
 
-        // Act
-        AnnouncementResponse response = announcementService.update(100L, request);
+                when(announcementRepository.findById(100L))
+                                .thenReturn(Optional.of(announcement));
 
-        // Assert
-        assertEquals(100L, response.id());
-        assertEquals("Título atualizado", response.titulo());
-        assertEquals("Conteúdo atualizado", response.conteudo());
-        assertEquals(false, response.ativo());
+                when(announcementRepository.save(any(Announcement.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        verify(announcementRepository).save(announcement);
+                // Act
+                AnnouncementResponse response = announcementService.update(100L, request);
 
-        assertEquals("Título atualizado", announcement.getTitulo());
-        assertEquals("Conteúdo atualizado", announcement.getConteudo());
-        assertEquals(false, announcement.getAtivo());
-    }
+                // Assert
+                assertEquals(100L, response.id());
+                assertEquals("Título atualizado", response.titulo());
+                assertEquals("Conteúdo atualizado", response.conteudo());
+                assertEquals(false, response.ativo());
 
-    @Test
-    void deveLancarExcecaoAoAtualizarComunicadoInexistente() {
+                verify(announcementRepository).save(announcement);
 
-        // Arrange
-        AnnouncementRequest request = new AnnouncementRequest(
-                "Título atualizado",
-                "Conteúdo atualizado",
-                true);
+                assertEquals("Título atualizado", announcement.getTitulo());
+                assertEquals("Conteúdo atualizado", announcement.getConteudo());
+                assertEquals(false, announcement.getAtivo());
 
-        when(announcementRepository.findById(999L))
-                .thenReturn(Optional.empty());
+                verify(notificationService, never())
+                                .notifyAnnouncement(any(Announcement.class));
+        }
 
-        // Act
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> announcementService.update(999L, request));
+        @Test
+        void deveLancarExcecaoAoAtualizarComunicadoInexistente() {
 
-        // Assert
-        assertEquals(
-                "Comunicado não encontrado!",
-                exception.getMessage());
+                // Arrange
+                AnnouncementRequest request = new AnnouncementRequest(
+                                "Título atualizado",
+                                "Conteúdo atualizado",
+                                true);
 
-        verify(announcementRepository, never())
-                .save(any(Announcement.class));
-    }
+                when(announcementRepository.findById(999L))
+                                .thenReturn(Optional.empty());
 
-    @Test
-    void deveExcluirComunicadoComSucesso() {
+                // Act
+                ResourceNotFoundException exception = assertThrows(
+                                ResourceNotFoundException.class,
+                                () -> announcementService.update(999L, request));
 
-        // Arrange
-        Announcement announcement = Announcement.builder()
-                .id(100L)
-                .titulo("Comunicado")
-                .conteudo("Conteúdo")
-                .ativo(true)
-                .build();
+                // Assert
+                assertEquals(
+                                "Comunicado não encontrado!",
+                                exception.getMessage());
 
-        when(announcementRepository.findById(100L))
-                .thenReturn(Optional.of(announcement));
+                verify(announcementRepository, never())
+                                .save(any(Announcement.class));
+        }
 
-        // Act
-        announcementService.delete(100L);
+        @Test
+        void deveExcluirComunicadoComSucesso() {
 
-        // Assert
-        verify(announcementRepository).findById(100L);
-        verify(announcementRepository).delete(announcement);
-    }
+                // Arrange
+                Announcement announcement = Announcement.builder()
+                                .id(100L)
+                                .titulo("Comunicado")
+                                .conteudo("Conteúdo")
+                                .ativo(true)
+                                .build();
+
+                when(announcementRepository.findById(100L))
+                                .thenReturn(Optional.of(announcement));
+
+                // Act
+                announcementService.delete(100L);
+
+                // Assert
+                verify(announcementRepository).findById(100L);
+                verify(announcementRepository).delete(announcement);
+        }
+
+        // NOTIFICACOES - PUBLICACAO DE COMUNICADOS
+
+        @Test
+        void naoDeveNotificarAoCriarComunicadoInativo() {
+
+                // Arrange
+                User admin = User.builder()
+                                .id(10L)
+                                .nome("Administrador")
+                                .build();
+
+                AnnouncementRequest request = new AnnouncementRequest(
+                                "Comunicado em preparação",
+                                "Conteúdo ainda não publicado.",
+                                false);
+
+                when(announcementRepository.save(any(Announcement.class)))
+                                .thenAnswer(invocation -> {
+                                        Announcement announcement = invocation.getArgument(0);
+                                        announcement.setId(101L);
+                                        return announcement;
+                                });
+
+                // Act
+                AnnouncementResponse response = announcementService.create(request, admin);
+
+                // Assert
+                assertEquals(101L, response.id());
+                assertEquals(false, response.ativo());
+
+                verify(announcementRepository).save(any(Announcement.class));
+
+                verify(notificationService, never())
+                                .notifyAnnouncement(any(Announcement.class));
+        }
+
+        @Test
+        void deveNotificarAoAtivarComunicadoInativo() {
+
+                // Arrange
+                Announcement announcement = Announcement.builder()
+                                .id(100L)
+                                .titulo("Comunicado em preparação")
+                                .conteudo("Conteúdo inicial")
+                                .ativo(false)
+                                .createdAt(LocalDateTime.now())
+                                .updatedAt(LocalDateTime.now())
+                                .build();
+
+                AnnouncementRequest request = new AnnouncementRequest(
+                                "Comunicado publicado",
+                                "O comunicado está disponível para os responsáveis.",
+                                true);
+
+                when(announcementRepository.findById(100L))
+                                .thenReturn(Optional.of(announcement));
+
+                when(announcementRepository.save(any(Announcement.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                // Act
+                AnnouncementResponse response = announcementService.update(100L, request);
+
+                // Assert
+                assertEquals(100L, response.id());
+                assertEquals(true, response.ativo());
+
+                verify(notificationService, times(1))
+                                .notifyAnnouncement(announcement);
+        }
+
+        @Test
+        void naoDeveNotificarAoEditarComunicadoJaAtivo() {
+
+                // Arrange
+                Announcement announcement = Announcement.builder()
+                                .id(100L)
+                                .titulo("Comunicado original")
+                                .conteudo("Conteúdo original")
+                                .ativo(true)
+                                .createdAt(LocalDateTime.now())
+                                .updatedAt(LocalDateTime.now())
+                                .build();
+
+                AnnouncementRequest request = new AnnouncementRequest(
+                                "Comunicado atualizado",
+                                "Conteúdo atualizado",
+                                true);
+
+                when(announcementRepository.findById(100L))
+                                .thenReturn(Optional.of(announcement));
+
+                when(announcementRepository.save(any(Announcement.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                // Act
+                AnnouncementResponse response = announcementService.update(100L, request);
+
+                // Assert
+                assertEquals(100L, response.id());
+                assertEquals(true, response.ativo());
+                assertEquals("Comunicado atualizado", response.titulo());
+
+                verify(announcementRepository).save(announcement);
+
+                verify(notificationService, never())
+                                .notifyAnnouncement(any(Announcement.class));
+        }
+
 }
