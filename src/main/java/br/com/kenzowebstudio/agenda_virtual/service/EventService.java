@@ -3,6 +3,7 @@ package br.com.kenzowebstudio.agenda_virtual.service;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import br.com.kenzowebstudio.agenda_virtual.dto.EventRequest;
@@ -248,6 +249,10 @@ public class EventService {
                     "Selecione pelo menos uma turma para o evento direcionado.");
         }
 
+        Set<String> turmasValidas = Set.of(
+                "G1", "G2A", "G2B", "G2C",
+                "G3A", "G3B", "G4", "G5");
+
         Set<String> turmas = new HashSet<>();
 
         for (String turma : request.turmas()) {
@@ -257,21 +262,14 @@ public class EventService {
                         "O nome da turma não pode estar vazio.");
             }
 
-            String turmaNormalizada = turma.trim();
+            String turmaNormalizada = turma.trim().toUpperCase(Locale.ROOT);
 
-            if (turmaNormalizada.length() > 50) {
+            if (!turmasValidas.contains(turmaNormalizada)) {
                 throw new IllegalArgumentException(
-                        "O nome da turma deve ter no máximo 50 caracteres.");
+                        "Turma inválida: " + turmaNormalizada);
             }
 
             turmas.add(turmaNormalizada);
-        }
-
-        Set<String> turmasExistentes = studentRepository.findDistinctTurmas();
-
-        if (!turmasExistentes.containsAll(turmas)) {
-            throw new IllegalArgumentException(
-                    "Uma ou mais turmas selecionadas não estão cadastradas.");
         }
 
         return turmas;

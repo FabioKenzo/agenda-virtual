@@ -1,6 +1,8 @@
 package br.com.kenzowebstudio.agenda_virtual.service;
 
 import java.util.List;
+import java.util.Locale;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -25,6 +27,8 @@ import java.util.ArrayList;
 import br.com.kenzowebstudio.agenda_virtual.dto.CreateStudentsRequest;
 import br.com.kenzowebstudio.agenda_virtual.model.Student;
 import br.com.kenzowebstudio.agenda_virtual.dto.UpdateStudentRequest;
+import java.util.Set;
+
 
 @Service
 public class ResponsibleService {
@@ -134,7 +138,7 @@ public class ResponsibleService {
                         Student student = Student.builder()
                                         .nome(alunoRequest.nome().trim())
                                         .dataNascimento(alunoRequest.dataNascimento())
-                                        .turma(alunoRequest.turma())
+                                        .turma(validarTurma(alunoRequest.turma()))
                                         .user(responsavel)
                                         .createdAt(LocalDateTime.now())
                                         .build();
@@ -191,7 +195,7 @@ public class ResponsibleService {
 
                 student.setNome(request.nome().trim());
                 student.setDataNascimento(request.dataNascimento());
-                student.setTurma(request.turma());
+                student.setTurma(validarTurma(request.turma()));
 
                 return new ResponsibleStudentResponse(
                                 student.getId(),
@@ -348,5 +352,26 @@ public class ResponsibleService {
                 }
 
                 return event.getBannerUrl();
+        }
+
+        private static final Set<String> TURMAS_VALIDAS = Set.of(
+                        "G1", "G2A", "G2B", "G2C",
+                        "G3A", "G3B", "G4", "G5");
+
+        private String validarTurma(String turma) {
+
+                if (turma == null || turma.isBlank()) {
+                        throw new IllegalArgumentException(
+                                        "A turma do aluno é obrigatória.");
+                }
+
+                String turmaNormalizada = turma.trim().toUpperCase(Locale.ROOT);
+
+                if (!TURMAS_VALIDAS.contains(turmaNormalizada)) {
+                        throw new IllegalArgumentException(
+                                        "Turma inválida: " + turmaNormalizada);
+                }
+
+                return turmaNormalizada;
         }
 }

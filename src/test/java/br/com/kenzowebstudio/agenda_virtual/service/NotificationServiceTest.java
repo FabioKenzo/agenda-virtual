@@ -2,6 +2,8 @@
 package br.com.kenzowebstudio.agenda_virtual.service;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 import java.time.LocalDateTime;
@@ -34,381 +36,371 @@ import br.com.kenzowebstudio.agenda_virtual.repository.UserRepository;
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {
 
-    @Mock
-    private NotificationRepository notificationRepository;
+        @Mock
+        private NotificationRepository notificationRepository;
 
-    @Mock
-    private UserRepository userRepository;
+        @Mock
+        private UserRepository userRepository;
 
-    @InjectMocks
-    private NotificationService notificationService;
+        @InjectMocks
+        private NotificationService notificationService;
 
-    // CONSULTAS
+        // CONSULTAS
 
-    @Test
-    void deveListarNotificacoesDoResponsavel() {
+        @Test
+        void deveListarNotificacoesDoResponsavel() {
 
-        // Arrange
-        Long userId = 10L;
-        Pageable pageable = PageRequest.of(0, 10);
+                // Arrange
+                Long userId = 10L;
+                Pageable pageable = PageRequest.of(0, 10);
 
-        Notification notification = criarNotificacao(1L, userId);
+                Notification notification = criarNotificacao(1L, userId);
 
-        when(notificationRepository
-                .findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable))
-                .thenReturn(new PageImpl<>(List.of(notification)));
+                when(notificationRepository
+                                .findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable))
+                                .thenReturn(new PageImpl<>(List.of(notification)));
 
-        // Act
-        Page<NotificationResponse> response =
-                notificationService.findAll(userId, false, pageable);
+                // Act
+                Page<NotificationResponse> response = notificationService.findAll(userId, false, pageable);
 
-        // Assert
-        assertEquals(1, response.getTotalElements());
-        assertEquals(1L, response.getContent().get(0).id());
-        assertEquals(NotificationType.EVENTO,
-                response.getContent().get(0).tipo());
+                // Assert
+                assertEquals(1, response.getTotalElements());
+                assertEquals(1L, response.getContent().get(0).id());
+                assertEquals(NotificationType.EVENTO,
+                                response.getContent().get(0).tipo());
 
-        verify(notificationRepository)
-                .findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable);
-    }
+                verify(notificationRepository)
+                                .findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable);
+        }
 
-    @Test
-    void deveListarSomenteNotificacoesNaoLidas() {
+        @Test
+        void deveListarSomenteNotificacoesNaoLidas() {
 
-        // Arrange
-        Long userId = 10L;
-        Pageable pageable = PageRequest.of(0, 10);
+                // Arrange
+                Long userId = 10L;
+                Pageable pageable = PageRequest.of(0, 10);
 
-        Notification notification = criarNotificacao(1L, userId);
+                Notification notification = criarNotificacao(1L, userId);
 
-        when(notificationRepository
-                .findByUserIdAndLidaFalseOrderByCreatedAtDescIdDesc(
-                        userId, pageable))
-                .thenReturn(new PageImpl<>(List.of(notification)));
+                when(notificationRepository
+                                .findByUserIdAndLidaFalseOrderByCreatedAtDescIdDesc(
+                                                userId, pageable))
+                                .thenReturn(new PageImpl<>(List.of(notification)));
 
-        // Act
-        Page<NotificationResponse> response =
-                notificationService.findAll(userId, true, pageable);
+                // Act
+                Page<NotificationResponse> response = notificationService.findAll(userId, true, pageable);
 
-        // Assert
-        assertEquals(1, response.getTotalElements());
-        assertFalse(response.getContent().get(0).lida());
+                // Assert
+                assertEquals(1, response.getTotalElements());
+                assertFalse(response.getContent().get(0).lida());
 
-        verify(notificationRepository)
-                .findByUserIdAndLidaFalseOrderByCreatedAtDescIdDesc(
-                        userId, pageable);
-    }
+                verify(notificationRepository)
+                                .findByUserIdAndLidaFalseOrderByCreatedAtDescIdDesc(
+                                                userId, pageable);
+        }
 
-    @Test
-    void deveContarNotificacoesNaoLidas() {
+        @Test
+        void deveContarNotificacoesNaoLidas() {
 
-        // Arrange
-        Long userId = 10L;
+                // Arrange
+                Long userId = 10L;
 
-        when(notificationRepository.countByUserIdAndLidaFalse(userId))
-                .thenReturn(3L);
+                when(notificationRepository.countByUserIdAndLidaFalse(userId))
+                                .thenReturn(3L);
 
-        // Act
-        NotificationCountResponse response =
-                notificationService.countUnread(userId);
+                // Act
+                NotificationCountResponse response = notificationService.countUnread(userId);
 
-        // Assert
-        assertEquals(3L, response.naoLidas());
+                // Assert
+                assertEquals(3L, response.naoLidas());
 
-        verify(notificationRepository)
-                .countByUserIdAndLidaFalse(userId);
-    }
+                verify(notificationRepository)
+                                .countByUserIdAndLidaFalse(userId);
+        }
 
-    // MARCAR COMO LIDA
+        // MARCAR COMO LIDA
 
-    @Test
-    void deveMarcarNotificacaoComoLida() {
+        @Test
+        void deveMarcarNotificacaoComoLida() {
 
-        // Arrange
-        Long userId = 10L;
-        Long notificationId = 1L;
+                // Arrange
+                Long userId = 10L;
+                Long notificationId = 1L;
 
-        Notification notification =
-                criarNotificacao(notificationId, userId);
+                Notification notification = criarNotificacao(notificationId, userId);
 
-        when(notificationRepository.findByIdAndUserId(
-                notificationId, userId))
-                .thenReturn(Optional.of(notification));
+                when(notificationRepository.findByIdAndUserId(
+                                notificationId, userId))
+                                .thenReturn(Optional.of(notification));
 
-        // Act
-        NotificationResponse response =
-                notificationService.markAsRead(notificationId, userId);
+                // Act
+                NotificationResponse response = notificationService.markAsRead(notificationId, userId);
 
-        // Assert
-        assertTrue(response.lida());
-        assertNotNull(response.readAt());
-        assertTrue(notification.getLida());
+                // Assert
+                assertTrue(response.lida());
+                assertNotNull(response.readAt());
+                assertTrue(notification.getLida());
 
-        verify(notificationRepository)
-                .findByIdAndUserId(notificationId, userId);
-    }
+                verify(notificationRepository)
+                                .findByIdAndUserId(notificationId, userId);
+        }
 
-    @Test
-    void naoDeveMarcarNotificacaoDeOutroResponsavelComoLida() {
+        @Test
+        void naoDeveMarcarNotificacaoDeOutroResponsavelComoLida() {
 
-        // Arrange
-        Long notificationId = 1L;
-        Long outroResponsavelId = 20L;
+                // Arrange
+                Long notificationId = 1L;
+                Long outroResponsavelId = 20L;
 
-        when(notificationRepository.findByIdAndUserId(
-                notificationId, outroResponsavelId))
-                .thenReturn(Optional.empty());
+                when(notificationRepository.findByIdAndUserId(
+                                notificationId, outroResponsavelId))
+                                .thenReturn(Optional.empty());
 
-        // Act
-        assertThrows(
-                ResourceNotFoundException.class,
-                () -> notificationService.markAsRead(
-                        notificationId, outroResponsavelId));
+                // Act
+                assertThrows(
+                                ResourceNotFoundException.class,
+                                () -> notificationService.markAsRead(
+                                                notificationId, outroResponsavelId));
 
-        // Assert
-        verify(notificationRepository)
-                .findByIdAndUserId(notificationId, outroResponsavelId);
-    }
+                // Assert
+                verify(notificationRepository)
+                                .findByIdAndUserId(notificationId, outroResponsavelId);
+        }
 
-    @Test
-    void deveMarcarTodasNotificacoesComoLidas() {
+        @Test
+        void deveMarcarTodasNotificacoesComoLidas() {
 
-        // Arrange
-        Long userId = 10L;
+                // Arrange
+                Long userId = 10L;
 
-        when(notificationRepository.markAllAsRead(userId))
-                .thenReturn(3);
+                // Act
+                notificationService.markAllAsRead(userId);
 
-        // Act
-        notificationService.markAllAsRead(userId);
+                // Assert
+                verify(notificationRepository, times(1))
+                                .markAllAsRead(userId);
 
-        // Assert
-        verify(notificationRepository, times(1))
-                .markAllAsRead(userId);
-    }
+                verifyNoMoreInteractions(notificationRepository);
+        }
 
-    //  NOTIFICACOES DE EVENTOS
+        // NOTIFICACOES DE EVENTOS
 
-    @Test
-    void deveNotificarTodosResponsaveisQuandoEventoForParaTodos() {
+        @Test
+        void deveNotificarTodosResponsaveisQuandoEventoForParaTodos() {
 
-        // Arrange
-        User maria = criarResponsavel(10L);
-        User joao = criarResponsavel(20L);
+                // Arrange
+                User maria = criarResponsavel(10L);
+                User joao = criarResponsavel(20L);
 
-        Event event = Event.builder()
-                .id(100L)
-                .titulo("Festa da Escola")
-                .paraTodos(true)
-                .build();
+                Event event = Event.builder()
+                                .id(100L)
+                                .titulo("Festa da Escola")
+                                .paraTodos(true)
+                                .build();
 
-        when(userRepository.findAllActiveResponsaveis())
-                .thenReturn(List.of(maria, joao));
+                when(userRepository.findAllActiveResponsaveis())
+                                .thenReturn(List.of(maria, joao));
 
-        // Act
-        notificationService.notifyEvent(event);
+                // Act
+                notificationService.notifyEvent(event);
 
-        // Assert
-        List<Notification> notifications = capturarNotificacoesSalvas();
+                // Assert
+                List<Notification> notifications = capturarNotificacoesSalvas();
 
-        assertEquals(2, notifications.size());
+                assertEquals(2, notifications.size());
 
-        assertEquals(10L, notifications.get(0).getUser().getId());
-        assertEquals(20L, notifications.get(1).getUser().getId());
+                assertEquals(10L, notifications.get(0).getUser().getId());
+                assertEquals(20L, notifications.get(1).getUser().getId());
 
-        assertEquals(NotificationType.EVENTO,
-                notifications.get(0).getTipo());
+                assertEquals(NotificationType.EVENTO,
+                                notifications.get(0).getTipo());
 
-        assertEquals(100L, notifications.get(0).getReferenciaId());
+                assertEquals(100L, notifications.get(0).getReferenciaId());
 
-        assertEquals("Novo evento: Festa da Escola",
-                notifications.get(0).getTitulo());
+                assertEquals("Novo evento: Festa da Escola",
+                                notifications.get(0).getTitulo());
 
-        verify(userRepository).findAllActiveResponsaveis();
+                verify(userRepository).findAllActiveResponsaveis();
 
-        verify(userRepository, never())
-                .findActiveResponsaveisByTurmas(anySet());
-    }
+                verify(userRepository, never())
+                                .findActiveResponsaveisByTurmas(anySet());
+        }
 
-    @Test
-    void deveNotificarSomenteResponsaveisDasTurmasSelecionadas() {
+        @Test
+        void deveNotificarSomenteResponsaveisDasTurmasSelecionadas() {
 
-        // Arrange
-        Set<String> turmas = Set.of("G1", "G2");
+                // Arrange
+                Set<String> turmas = Set.of("G1", "G2");
 
-        User maria = criarResponsavel(10L);
-        User joao = criarResponsavel(20L);
+                User maria = criarResponsavel(10L);
+                User joao = criarResponsavel(20L);
 
-        Event event = Event.builder()
-                .id(101L)
-                .titulo("Reunião de Pais")
-                .paraTodos(false)
-                .turmas(turmas)
-                .build();
+                Event event = Event.builder()
+                                .id(101L)
+                                .titulo("Reunião de Pais")
+                                .paraTodos(false)
+                                .turmas(turmas)
+                                .build();
 
-        when(userRepository.findActiveResponsaveisByTurmas(turmas))
-                .thenReturn(List.of(maria, joao));
+                when(userRepository.findActiveResponsaveisByTurmas(turmas))
+                                .thenReturn(List.of(maria, joao));
 
-        // Act
-        notificationService.notifyEvent(event);
+                // Act
+                notificationService.notifyEvent(event);
 
-        // Assert
-        List<Notification> notifications = capturarNotificacoesSalvas();
+                // Assert
+                List<Notification> notifications = capturarNotificacoesSalvas();
 
-        assertEquals(2, notifications.size());
+                assertEquals(2, notifications.size());
 
-        assertEquals(10L, notifications.get(0).getUser().getId());
-        assertEquals(20L, notifications.get(1).getUser().getId());
+                assertEquals(10L, notifications.get(0).getUser().getId());
+                assertEquals(20L, notifications.get(1).getUser().getId());
 
-        assertEquals(101L, notifications.get(0).getReferenciaId());
+                assertEquals(101L, notifications.get(0).getReferenciaId());
 
-        verify(userRepository)
-                .findActiveResponsaveisByTurmas(turmas);
+                verify(userRepository)
+                                .findActiveResponsaveisByTurmas(turmas);
 
-        verify(userRepository, never())
-                .findAllActiveResponsaveis();
-    }
+                verify(userRepository, never())
+                                .findAllActiveResponsaveis();
+        }
 
-    @Test
-    void naoDeveGerarNotificacoesQuandoEventoNaoTiverTurmas() {
+        @Test
+        void naoDeveGerarNotificacoesQuandoEventoNaoTiverTurmas() {
 
-        // Arrange
-        Event event = Event.builder()
-                .id(102L)
-                .titulo("Evento sem turmas")
-                .paraTodos(false)
-                .turmas(Set.of())
-                .build();
+                // Arrange
+                Event event = Event.builder()
+                                .id(102L)
+                                .titulo("Evento sem turmas")
+                                .paraTodos(false)
+                                .turmas(Set.of())
+                                .build();
 
-        // Act
-        notificationService.notifyEvent(event);
+                // Act
+                notificationService.notifyEvent(event);
 
-        // Assert
-        verifyNoInteractions(userRepository);
-        verifyNoInteractions(notificationRepository);
-    }
+                // Assert
+                verifyNoInteractions(userRepository);
+                verifyNoInteractions(notificationRepository);
+        }
 
-    @Test
-    void naoDeveGerarNotificacoesQuandoNaoExistiremDestinatarios() {
+        @Test
+        void naoDeveGerarNotificacoesQuandoNaoExistiremDestinatarios() {
 
-        // Arrange
-        Event event = Event.builder()
-                .id(103L)
-                .titulo("Evento geral")
-                .paraTodos(true)
-                .build();
+                // Arrange
+                Event event = Event.builder()
+                                .id(103L)
+                                .titulo("Evento geral")
+                                .paraTodos(true)
+                                .build();
 
-        when(userRepository.findAllActiveResponsaveis())
-                .thenReturn(List.of());
+                when(userRepository.findAllActiveResponsaveis())
+                                .thenReturn(List.of());
 
-        // Act
-        notificationService.notifyEvent(event);
+                // Act
+                notificationService.notifyEvent(event);
 
-        // Assert
-        verify(userRepository).findAllActiveResponsaveis();
+                // Assert
+                verify(userRepository).findAllActiveResponsaveis();
 
-        verify(notificationRepository).saveAll(
-                argThat(notifications -> !notifications.iterator().hasNext()));
-    }
+                verify(notificationRepository).saveAll(
+                                argThat(notifications -> !notifications.iterator().hasNext()));
+        }
 
-    // NOTIFICACOES DE COMUNICADOS
-  
+        // NOTIFICACOES DE COMUNICADOS
 
-    @Test
-    void deveNotificarTodosResponsaveisQuandoComunicadoForPublicado() {
+        @Test
+        void deveNotificarTodosResponsaveisQuandoComunicadoForPublicado() {
 
-        // Arrange
-        User maria = criarResponsavel(10L);
-        User joao = criarResponsavel(20L);
+                // Arrange
+                User maria = criarResponsavel(10L);
+                User joao = criarResponsavel(20L);
 
-        Announcement announcement = Announcement.builder()
-                .id(200L)
-                .titulo("Aviso importante")
-                .ativo(true)
-                .build();
+                Announcement announcement = Announcement.builder()
+                                .id(200L)
+                                .titulo("Aviso importante")
+                                .ativo(true)
+                                .build();
 
-        when(userRepository.findAllActiveResponsaveis())
-                .thenReturn(List.of(maria, joao));
+                when(userRepository.findAllActiveResponsaveis())
+                                .thenReturn(List.of(maria, joao));
 
-        // Act
-        notificationService.notifyAnnouncement(announcement);
+                // Act
+                notificationService.notifyAnnouncement(announcement);
 
-        // Assert
-        List<Notification> notifications = capturarNotificacoesSalvas();
+                // Assert
+                List<Notification> notifications = capturarNotificacoesSalvas();
 
-        assertEquals(2, notifications.size());
+                assertEquals(2, notifications.size());
 
-        assertEquals(NotificationType.COMUNICADO,
-                notifications.get(0).getTipo());
+                assertEquals(NotificationType.COMUNICADO,
+                                notifications.get(0).getTipo());
 
-        assertEquals(200L, notifications.get(0).getReferenciaId());
+                assertEquals(200L, notifications.get(0).getReferenciaId());
 
-        assertEquals("Novo comunicado: Aviso importante",
-                notifications.get(0).getTitulo());
+                assertEquals("Novo comunicado: Aviso importante",
+                                notifications.get(0).getTitulo());
 
-        assertEquals(10L, notifications.get(0).getUser().getId());
-        assertEquals(20L, notifications.get(1).getUser().getId());
+                assertEquals(10L, notifications.get(0).getUser().getId());
+                assertEquals(20L, notifications.get(1).getUser().getId());
 
-        verify(userRepository).findAllActiveResponsaveis();
-    }
+                verify(userRepository).findAllActiveResponsaveis();
+        }
 
-    @Test
-    void naoDeveGerarNotificacoesDeComunicadoSemDestinatarios() {
+        @Test
+        void naoDeveGerarNotificacoesDeComunicadoSemDestinatarios() {
 
-        // Arrange
-        Announcement announcement = Announcement.builder()
-                .id(201L)
-                .titulo("Comunicado")
-                .ativo(true)
-                .build();
+                // Arrange
+                Announcement announcement = Announcement.builder()
+                                .id(201L)
+                                .titulo("Comunicado")
+                                .ativo(true)
+                                .build();
 
-        when(userRepository.findAllActiveResponsaveis())
-                .thenReturn(List.of());
+                when(userRepository.findAllActiveResponsaveis())
+                                .thenReturn(List.of());
 
-        // Act
-        notificationService.notifyAnnouncement(announcement);
+                // Act
+                notificationService.notifyAnnouncement(announcement);
 
-        // Assert
-        verify(userRepository).findAllActiveResponsaveis();
+                // Assert
+                verify(userRepository).findAllActiveResponsaveis();
 
-        verify(notificationRepository).saveAll(
-                argThat(notifications -> !notifications.iterator().hasNext()));
-    }
+                verify(notificationRepository).saveAll(
+                                argThat(notifications -> !notifications.iterator().hasNext()));
+        }
 
-    // METODOS AUXILIARES
-   
+        // METODOS AUXILIARES
 
-    private User criarResponsavel(Long id) {
+        private User criarResponsavel(Long id) {
 
-        return User.builder()
-                .id(id)
-                .nome("Responsável Teste")
-                .build();
-    }
+                return User.builder()
+                                .id(id)
+                                .nome("Responsável Teste")
+                                .build();
+        }
 
-    private Notification criarNotificacao(Long id, Long userId) {
+        private Notification criarNotificacao(Long id, Long userId) {
 
-        return Notification.builder()
-                .id(id)
-                .user(criarResponsavel(userId))
-                .tipo(NotificationType.EVENTO)
-                .referenciaId(100L)
-                .titulo("Novo evento")
-                .mensagem("Um novo evento foi publicado.")
-                .lida(false)
-                .createdAt(LocalDateTime.now())
-                .build();
-    }
+                return Notification.builder()
+                                .id(id)
+                                .user(criarResponsavel(userId))
+                                .tipo(NotificationType.EVENTO)
+                                .referenciaId(100L)
+                                .titulo("Novo evento")
+                                .mensagem("Um novo evento foi publicado.")
+                                .lida(false)
+                                .createdAt(LocalDateTime.now())
+                                .build();
+        }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private List<Notification> capturarNotificacoesSalvas() {
+        @SuppressWarnings({ "rawtypes", "unchecked" })
+        private List<Notification> capturarNotificacoesSalvas() {
 
-        ArgumentCaptor<List> captor =
-                ArgumentCaptor.forClass(List.class);
+                ArgumentCaptor<List> captor = ArgumentCaptor.forClass(List.class);
 
-        verify(notificationRepository).saveAll(captor.capture());
+                verify(notificationRepository).saveAll(captor.capture());
 
-        return (List<Notification>) captor.getValue();
-    }
+                return (List<Notification>) captor.getValue();
+        }
 }
-

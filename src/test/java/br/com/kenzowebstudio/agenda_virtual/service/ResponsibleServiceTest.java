@@ -380,7 +380,7 @@ class ResponsibleServiceTest {
                                                 new CreateStudentRequest(
                                                                 " João da Silva ",
                                                                 LocalDate.of(2022, 5, 15),
-                                                                "G3"),
+                                                                "G3A"),
                                                 new CreateStudentRequest(
                                                                 "Maria da Silva",
                                                                 LocalDate.of(2024, 3, 10),
@@ -413,7 +413,7 @@ class ResponsibleServiceTest {
                 assertEquals(1L, response.get(0).id());
                 assertEquals("João da Silva", response.get(0).nome());
                 assertEquals(LocalDate.of(2022, 5, 15), response.get(0).dataNascimento());
-                assertEquals("G3", response.get(0).turma());
+                assertEquals("G3A", response.get(0).turma());
 
                 assertEquals(2L, response.get(1).id());
                 assertEquals("Maria da Silva", response.get(1).nome());
