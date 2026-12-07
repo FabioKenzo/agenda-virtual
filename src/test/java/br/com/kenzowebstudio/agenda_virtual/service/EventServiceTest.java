@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ import java.util.Optional;
 import br.com.kenzowebstudio.agenda_virtual.repository.MediaRepository;
 import br.com.kenzowebstudio.agenda_virtual.model.Media;
 
+
 @ExtendWith(MockitoExtension.class)
 class EventServiceTest {
 
@@ -44,6 +46,9 @@ class EventServiceTest {
 
         @Mock
         private MediaRepository mediaRepository;
+
+        @Mock
+        private NotificationService notificationService;
 
         @Test
         void deveCriarEventoComSucesso() {
@@ -176,8 +181,8 @@ class EventServiceTest {
                                 .build();
 
                 EventRequest request = new EventRequest(
-                                "Reunião G1 e G2",
-                                "Reunião exclusiva para responsáveis do G1 e G2",
+                                "Reunião G1 e G2A",
+                                "Reunião exclusiva para responsáveis do G1 e G2A",
                                 LocalDate.of(2026, 11, 25),
                                 LocalTime.of(14, 0),
                                 LocalTime.of(16, 0),
@@ -189,11 +194,10 @@ class EventServiceTest {
                                 EventStatus.AGENDADO,
                                 Set.of(), // studentIds
                                 false, // paraTodos
-                                Set.of("G1", "G2") // turmas
+                                Set.of("G1", "G2A") // turmas
                 );
 
-                when(studentRepository.findDistinctTurmas())
-                                .thenReturn(Set.of("G1", "G2", "G3", "G4", "G5"));
+                
 
                 when(eventRepository.save(any(Event.class)))
                                 .thenAnswer(invocation -> {
@@ -208,7 +212,7 @@ class EventServiceTest {
                 // Assert
                 assertEquals(101L, response.id());
                 assertEquals(false, response.paraTodos());
-                assertEquals(Set.of("G1", "G2"), response.turmas());
+                assertEquals(Set.of("G1", "G2A"), response.turmas());
 
                 ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
 
@@ -217,9 +221,9 @@ class EventServiceTest {
                 Event capturedEvent = eventCaptor.getValue();
 
                 assertEquals(false, capturedEvent.getParaTodos());
-                assertEquals(Set.of("G1", "G2"), capturedEvent.getTurmas());
+                assertEquals(Set.of("G1", "G2A"), capturedEvent.getTurmas());
 
-                verify(studentRepository).findDistinctTurmas();
+                
         }
 
         @Test
@@ -283,15 +287,14 @@ class EventServiceTest {
                                 Set.of("G9") // turma inexistente
                 );
 
-                when(studentRepository.findDistinctTurmas())
-                                .thenReturn(Set.of("G1", "G2", "G3", "G4", "G5"));
+
 
                 // Act & Assert
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> eventService.create(request, admin));
 
-                verify(studentRepository).findDistinctTurmas();
+                
 
                 verify(eventRepository, never())
                                 .save(any(Event.class));
@@ -324,8 +327,8 @@ class EventServiceTest {
                                 .build();
 
                 EventRequest request = new EventRequest(
-                                "Reunião G1 e G2",
-                                "Evento exclusivo para G1 e G2",
+                                "Reunião G1 e G2A",
+                                "Evento exclusivo para G1 e G2A",
                                 LocalDate.of(2026, 11, 25),
                                 LocalTime.of(14, 0),
                                 LocalTime.of(16, 0),
@@ -337,11 +340,10 @@ class EventServiceTest {
                                 EventStatus.AGENDADO,
                                 Set.of(), // studentIds
                                 false, // paraTodos
-                                Set.of("G1", "G2") // turmas
+                                Set.of("G1", "G2A") // turmas
                 );
 
-                when(studentRepository.findDistinctTurmas())
-                                .thenReturn(Set.of("G1", "G2", "G3", "G4", "G5"));
+                
 
                 when(eventRepository.findById(100L))
                                 .thenReturn(Optional.of(eventoExistente));
@@ -355,12 +357,12 @@ class EventServiceTest {
                 // Assert
                 assertEquals(100L, response.id());
                 assertEquals(false, response.paraTodos());
-                assertEquals(Set.of("G1", "G2"), response.turmas());
+                assertEquals(Set.of("G1", "G2A"), response.turmas());
 
                 assertEquals(false, eventoExistente.getParaTodos());
-                assertEquals(Set.of("G1", "G2"), eventoExistente.getTurmas());
+                assertEquals(Set.of("G1", "G2A"), eventoExistente.getTurmas());
 
-                verify(studentRepository).findDistinctTurmas();
+
                 verify(eventRepository).save(eventoExistente);
         }
 
@@ -892,5 +894,195 @@ class EventServiceTest {
                 verify(mediaRepository).findById(2L);
                 verify(eventRepository).save(eventoExistente);
         }
+
+
+    // NOTIFICACOES - PUBLICACAO DE EVENTOS
+
+    @Test
+    void deveNotificarResponsaveisAoCriarEventoAgendado() {
+
+        // Arrange
+        User admin = User.builder()
+                .id(10L)
+                .nome("Administrador")
+                .build();
+
+        EventRequest request = criarRequestParaNotificacao(
+                EventStatus.AGENDADO);
+
+        when(eventRepository.save(any(Event.class)))
+                .thenAnswer(invocation -> {
+                    Event event = invocation.getArgument(0);
+                    event.setId(100L);
+                    return event;
+                });
+
+        // Act
+        EventResponse response = eventService.create(request, admin);
+
+        // Assert
+        assertEquals(EventStatus.AGENDADO, response.status());
+
+        ArgumentCaptor<Event> captor =
+                ArgumentCaptor.forClass(Event.class);
+
+        verify(notificationService).notifyEvent(captor.capture());
+
+        assertEquals(100L, captor.getValue().getId());
+        assertEquals("Festa da Escola", captor.getValue().getTitulo());
+        assertEquals(EventStatus.AGENDADO,
+                captor.getValue().getStatus());
+    }
+
+    @Test
+    void naoDeveNotificarAoCriarEventoCancelado() {
+
+        // Arrange
+        User admin = User.builder()
+                .id(10L)
+                .build();
+
+        EventRequest request = criarRequestParaNotificacao(
+                EventStatus.CANCELADO);
+
+        when(eventRepository.save(any(Event.class)))
+                .thenAnswer(invocation -> {
+                    Event event = invocation.getArgument(0);
+                    event.setId(101L);
+                    return event;
+                });
+
+        // Act
+        EventResponse response = eventService.create(request, admin);
+
+        // Assert
+        assertEquals(EventStatus.CANCELADO, response.status());
+
+        verify(notificationService, never())
+                .notifyEvent(any(Event.class));
+    }
+
+    @Test
+    void naoDeveNotificarAoCriarEventoFinalizado() {
+
+        // Arrange
+        User admin = User.builder()
+                .id(10L)
+                .build();
+
+        EventRequest request = criarRequestParaNotificacao(
+                EventStatus.FINALIZADO);
+
+        when(eventRepository.save(any(Event.class)))
+                .thenAnswer(invocation -> {
+                    Event event = invocation.getArgument(0);
+                    event.setId(102L);
+                    return event;
+                });
+
+        // Act
+        EventResponse response = eventService.create(request, admin);
+
+        // Assert
+        assertEquals(EventStatus.FINALIZADO, response.status());
+
+        verify(notificationService, never())
+                .notifyEvent(any(Event.class));
+    }
+
+    @Test
+    void deveNotificarAoReativarEventoCancelado() {
+
+        // Arrange
+        Event eventoExistente = criarEventoParaNotificacao(
+                EventStatus.CANCELADO);
+
+        EventRequest request = criarRequestParaNotificacao(
+                EventStatus.AGENDADO);
+
+        when(eventRepository.findById(100L))
+                .thenReturn(Optional.of(eventoExistente));
+
+        when(eventRepository.save(any(Event.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        EventResponse response = eventService.update(100L, request);
+
+        // Assert
+        assertEquals(EventStatus.AGENDADO, response.status());
+
+        verify(notificationService, times(1))
+                .notifyEvent(eventoExistente);
+    }
+
+    @Test
+    void naoDeveNotificarAoEditarEventoJaAgendado() {
+
+        // Arrange
+        Event eventoExistente = criarEventoParaNotificacao(
+                EventStatus.AGENDADO);
+
+        EventRequest request = criarRequestParaNotificacao(
+                EventStatus.AGENDADO);
+
+        when(eventRepository.findById(100L))
+                .thenReturn(Optional.of(eventoExistente));
+
+        when(eventRepository.save(any(Event.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        EventResponse response = eventService.update(100L, request);
+
+        // Assert
+        assertEquals(EventStatus.AGENDADO, response.status());
+
+        verify(notificationService, never())
+                .notifyEvent(any(Event.class));
+    }
+
+    //  METODOS AUXILIARES DOS TESTES DE NOTIFICACAO
+
+    private EventRequest criarRequestParaNotificacao(
+            EventStatus status) {
+
+        return new EventRequest(
+                "Festa da Escola",
+                "Evento comemorativo da escola",
+                LocalDate.of(2026, 12, 10),
+                LocalTime.of(14, 0),
+                LocalTime.of(17, 0),
+                "Pátio da escola",
+                null,
+                null,
+                null,
+                null,
+                status,
+                Set.of(),
+                true,
+                Set.of());
+    }
+
+    private Event criarEventoParaNotificacao(
+            EventStatus status) {
+
+        return Event.builder()
+                .id(100L)
+                .titulo("Evento anterior")
+                .descricao("Descrição anterior")
+                .data(LocalDate.of(2026, 12, 10))
+                .horaInicio(LocalTime.of(14, 0))
+                .horaFim(LocalTime.of(17, 0))
+                .local("Pátio da escola")
+                .status(status)
+                .students(Set.of())
+                .paraTodos(true)
+                .turmas(Set.of())
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+    }
+
 
 }

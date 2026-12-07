@@ -3,6 +3,7 @@ package br.com.kenzowebstudio.agenda_virtual.service;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import br.com.kenzowebstudio.agenda_virtual.dto.EventRequest;
@@ -17,24 +18,26 @@ import br.com.kenzowebstudio.agenda_virtual.repository.StudentRepository;
 import br.com.kenzowebstudio.agenda_virtual.repository.MediaRepository;
 import br.com.kenzowebstudio.agenda_virtual.model.Media;
 import org.springframework.transaction.annotation.Transactional;
+import br.com.kenzowebstudio.agenda_virtual.model.EventStatus;
 
 @Service
 public class EventService {
 
     private final EventRepository eventRepository;
-
     private final StudentRepository studentRepository;
-
     private final MediaRepository mediaRepository;
+    private final NotificationService notificationService;
 
     public EventService(
             EventRepository eventRepository,
             StudentRepository studentRepository,
-            MediaRepository mediaRepository) {
+            MediaRepository mediaRepository,
+            NotificationService notificationService) {
 
         this.eventRepository = eventRepository;
         this.studentRepository = studentRepository;
         this.mediaRepository = mediaRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -71,7 +74,12 @@ public class EventService {
 
         Event savedEvent = eventRepository.save(event);
 
+        if (savedEvent.getStatus() == EventStatus.AGENDADO) {
+            notificationService.notifyEvent(savedEvent);
+        }
+
         return toResponse(savedEvent);
+
     }
 
     @Transactional
@@ -83,6 +91,8 @@ public class EventService {
 
         Event event = eventRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado!"));
+
+        EventStatus statusAnterior = event.getStatus();
 
         Set<Student> students = findStudentsByIds(request.studentIds());
 
@@ -106,7 +116,14 @@ public class EventService {
 
         Event updatedEvent = eventRepository.save(event);
 
+        if (statusAnterior != EventStatus.AGENDADO
+                && updatedEvent.getStatus() == EventStatus.AGENDADO) {
+
+            notificationService.notifyEvent(updatedEvent);
+        }
+
         return toResponse(updatedEvent);
+
     }
 
     private EventResponse toResponse(Event event) {
@@ -232,6 +249,10 @@ public class EventService {
                     "Selecione pelo menos uma turma para o evento direcionado.");
         }
 
+        Set<String> turmasValidas = Set.of(
+                "G1", "G2A", "G2B", "G2C",
+                "G3A", "G3B", "G4", "G5");
+
         Set<String> turmas = new HashSet<>();
 
         for (String turma : request.turmas()) {
@@ -241,21 +262,14 @@ public class EventService {
                         "O nome da turma não pode estar vazio.");
             }
 
-            String turmaNormalizada = turma.trim();
+            String turmaNormalizada = turma.trim().toUpperCase(Locale.ROOT);
 
-            if (turmaNormalizada.length() > 50) {
+            if (!turmasValidas.contains(turmaNormalizada)) {
                 throw new IllegalArgumentException(
-                        "O nome da turma deve ter no máximo 50 caracteres.");
+                        "Turma inválida: " + turmaNormalizada);
             }
 
             turmas.add(turmaNormalizada);
-        }
-
-        Set<String> turmasExistentes = studentRepository.findDistinctTurmas();
-
-        if (!turmasExistentes.containsAll(turmas)) {
-            throw new IllegalArgumentException(
-                    "Uma ou mais turmas selecionadas não estão cadastradas.");
         }
 
         return turmas;
